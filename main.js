@@ -54,9 +54,9 @@ try {
   document.getElementById('err').style.display = 'grid';
   throw e;
 }
-// 解析度：一開始用螢幕原生解析度；電腦夠快時再往上超取樣（最多 2 倍），太慢時自動往下調
+// 解析度：用螢幕原生解析度（最多 2 倍），清楚又不浪費；真的太慢時才往下調
 const DPR = Math.min(devicePixelRatio, isMobile ? 1.5 : 2);
-const DPR_MAX = isMobile ? Math.min(devicePixelRatio, 2) : Math.min(Math.max(devicePixelRatio, 1.5), 2);
+const DPR_MAX = DPR;
 let curDpr = DPR;
 renderer.setPixelRatio(curDpr);
 renderer.setSize(innerWidth, innerHeight);
@@ -70,9 +70,8 @@ scene.fog = new THREE.FogExp2(0x0d1a2e, 0.0125);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 1500);
 const CAM_TARGET = new THREE.Vector3(0, 4.9, 0);
 
-// 多重取樣抗鋸齒（MSAA）：相框、樹的邊緣更平滑；慢的裝置會自動關掉
-const composerRT = new THREE.WebGLRenderTarget(innerWidth * curDpr, innerHeight * curDpr, { type: THREE.HalfFloatType, samples: isMobile ? 0 : 4 });
-const composer = new EffectComposer(renderer, composerRT);
+// 不用 MSAA：在內建顯示卡上成本是原本的 4 倍；原生解析度下邊緣已經夠平滑
+const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.65, 0.45, 0.32);
 composer.addPass(bloom);
@@ -494,6 +493,7 @@ const needleFS = /* glsl */`
   void main(){
     #ifdef IS_POINTS
       float d = length(gl_PointCoord - 0.5);
+      if (d > 0.5) discard;   // 圓形外的角落不畫（省效能，外觀不變）
       float a = 1.0 - smoothstep(0.0, 0.5, d);
     #else
       float a = 1.0;
@@ -510,9 +510,12 @@ function needleMaterial(points, gain) {
 }
 
 // needles (points)
+// 效能：原本 20 萬顆，內建顯示卡負擔太重；減少數量、每顆調亮，總亮度不變
+const NEEDLE_N = Number(params.get('needles')) || 130000, NEEDLE_GAIN = 0.075 * Math.pow(200000 / NEEDLE_N, 0.6);   // 光暈會放大亮點，補償略少於等比
+const STRAND_N = Number(params.get('strands')) || 42000, STRAND_GAIN = 0.065 * Math.pow(60000 / STRAND_N, 0.6);
 const needleUniformsList = [];
 {
-  const n = Math.round(200000 * Q);
+  const n = Math.round(NEEDLE_N * Q);
   const pos = new Float32Array(n * 3), from = new Float32Array(n * 3), times = new Float32Array(n * 2);
   const colr = new Float32Array(n * 3), rnd = new Float32Array(n * 4), scat = new Float32Array(n * 3);
   const c = new THREE.Color();
@@ -541,7 +544,7 @@ const needleUniformsList = [];
   g.setAttribute('aColor', new THREE.BufferAttribute(colr, 3));
   g.setAttribute('aRand', new THREE.BufferAttribute(rnd, 4));
   g.setAttribute('aScatter', new THREE.BufferAttribute(scat, 3));
-  const m = needleMaterial(true, 0.075);
+  const m = needleMaterial(true, NEEDLE_GAIN);
   needleUniformsList.push(m.uniforms.uGain);
   const pts = new THREE.Points(g, m);
   pts.frustumCulled = false;
@@ -551,7 +554,7 @@ const needleUniformsList = [];
 
 // needle strands (line segments) — gives the hairy, drooping texture
 {
-  const n = Math.round(60000 * Q);
+  const n = Math.round(STRAND_N * Q);
   const pos = new Float32Array(n * 6), from = new Float32Array(n * 6), times = new Float32Array(n * 4);
   const colr = new Float32Array(n * 6), rnd = new Float32Array(n * 8), scat = new Float32Array(n * 6);
   const c = new THREE.Color();
@@ -585,7 +588,7 @@ const needleUniformsList = [];
   g.setAttribute('aColor', new THREE.BufferAttribute(colr, 3));
   g.setAttribute('aRand', new THREE.BufferAttribute(rnd, 4));
   g.setAttribute('aScatter', new THREE.BufferAttribute(scat, 3));
-  const m = needleMaterial(false, 0.065);
+  const m = needleMaterial(false, STRAND_GAIN);
   needleUniformsList.push(m.uniforms.uGain);
   const lines = new THREE.LineSegments(g, m);
   lines.frustumCulled = false;
@@ -1182,7 +1185,9 @@ function borderMaterial(text) {
     m.customProgramCacheKey = () => 'polaroid-caption-glow';
     borderMats.set(text, m);
     // 字型下載完成後再畫一次（第一次可能還是備用字型）
-    if (text) Photos.loadCaptionFont(text).then(() => { if (borderMats.get(text) === m) { Photos.borderCanvas(text, cv); tex.needsUpdate = true; } });
+    // 字型還沒載入就先用備用字型畫，載入後再重畫一次（字型已就緒時不重畫，避免重複上傳貼圖造成卡頓）
+    if (text && document.fonts?.check && !document.fonts.check(Photos.captionFont(text, 80), text))
+      Photos.loadCaptionFont(text).then(() => { if (borderMats.get(text) === m) { Photos.borderCanvas(text, cv); tex.needsUpdate = true; } });
   }
   return m;
 }
@@ -1290,6 +1295,17 @@ async function restoreFromFolder() {
   return m.photos.length ? (await Photos.importFromFolder(m)) > 0 : false;
 }
 let restoreTried = false;
+// 相框文字的字型先載好再畫（最多等 4 秒），之後就不用整批重畫
+async function captionFontsReady() {
+  const texts = [...new Set([...Object.values(captions), SETTINGS.caption])].filter(Boolean);
+  await Promise.race([Promise.all(texts.map(Photos.loadCaptionFont)), new Promise(r => setTimeout(r, 4000))]);
+}
+// 預先準備：著色器先編譯、貼圖分批（每格一張）先送進顯示卡，第一次出現時才不會卡一下
+const texQueue = [];
+function warmUp(textures = []) {
+  for (const t of textures) if (t && !texQueue.includes(t)) texQueue.push(t);
+  renderer.compileAsync?.(scene, camera).catch(() => {});
+}
 // 公開版：直接讀網站裡的照片和文字（同時下載，比較快）
 async function loadPublicPhotos() {
   const m = await Photos.fetchFolderManifest();
@@ -1327,8 +1343,11 @@ async function loadPhotoTextures({ sync = false } = {}) {
     photoTextures.push(tex);
     photoRecs.push(rec);
   });
+  await captionFontsReady();
   buildFrames();
   refreshBorder();
+  warmUp([...photoTextures, ...[...borderMats.values()].map(m => m.map)]);
+  holdAdapt(2500);
   if (sync || photoRecs.length) scheduleSync();
 }
 
@@ -1704,8 +1723,7 @@ addEventListener('keydown', e => {
 
 loadPhotoTextures();
 // 相框文字用手寫字體，字體載入後重畫一次
-document.fonts?.load('46px "Great Vibes"').then(refreshBorder).catch(() => {});
-document.fonts?.ready.then(refreshBorder).catch(() => {});
+
 
 // ───────────────────────── timeline state ─────────────────────────
 let T = 0;
@@ -1918,35 +1936,59 @@ function update(t, dt) {
   if (!userMoved) placeCamera(t);
 }
 
-// 自動調整畫質，目標維持順暢（約 50fps 以上）：
-// 太慢 → 先關抗鋸齒，再降解析度；一直很順 → 慢慢提高解析度，但不會回到曾經卡過的那一級
-let perfAcc = 0, perfN = 0, goodStreak = 0, dprCeil = DPR_MAX + 0.01;
-function setMsaa(n) {
-  for (const rt of [composer.renderTarget1, composer.renderTarget2]) { if (rt.samples !== n) { rt.samples = n; rt.dispose(); } }
-}
+// 自動調整畫質，目標維持順暢：
+// · 開場前幾秒（載入照片、字型、編譯著色器）和切換分頁、改視窗大小後的一小段時間不判斷，避免誤判
+// · 平均每格超過 22ms（約 45fps 以下）才降解析度，一次 0.25；一般情況最低 1 倍，非常慢才到 0.75
+// · 之後一直很順就慢慢調回來，但不會回到曾經卡過的那一級
+let perfAcc = 0, perfN = 0, perfS = [], goodStreak = 0, dprCeil = DPR_MAX + 0.01, adaptHoldUntil = performance.now() + 12000;   // 開場動畫（同時在載入）結束前不判斷
+let adaptOn = true;
+function holdAdapt(ms) { adaptHoldUntil = Math.max(adaptHoldUntil, performance.now() + ms); perfAcc = 0; perfN = 0; perfS = []; }
+document.addEventListener('visibilitychange', () => holdAdapt(2500));
+addEventListener('resize', () => holdAdapt(2000));
 function adaptQuality(frameMs) {
-  if (document.hidden || frameMs > 250) return;
-  perfAcc += frameMs; perfN++;
-  if (perfAcc < 1000) return;
-  const avg = perfAcc / perfN;
-  perfAcc = 0; perfN = 0;
-  if (avg > 20) {
+  if (!adaptOn || document.hidden || frameMs > 250 || performance.now() < adaptHoldUntil) return;
+  perfAcc += frameMs; perfN++; perfS.push(frameMs);
+  if (perfAcc < 1500) return;
+  // 用中位數：偶爾一兩格的停頓（載入、編譯）不會被當成「電腦太慢」
+  perfS.sort((a, b) => a - b);
+  const avg = perfS[perfS.length >> 1];
+  perfAcc = 0; perfN = 0; perfS = [];
+  if (avg > 22) {
     goodStreak = 0;
-    if (composer.renderTarget1.samples > 0) setMsaa(0);
-    else if (curDpr > 0.75) {
+    const floor = Math.min(DPR, avg > 40 ? 0.75 : 1);
+    if (curDpr > floor) {
       dprCeil = Math.min(dprCeil, curDpr);
-      curDpr = Math.max(0.75, curDpr - (avg > 30 ? 0.5 : 0.25));
+      curDpr = Math.max(floor, curDpr - 0.25);
       onResize();
+      holdAdapt(1500);
     }
-  } else if (avg < 12.5 && ++goodStreak >= 3) {
+  } else if (avg < 13 && ++goodStreak >= 3) {
     goodStreak = 0;
     const next = Math.min(DPR_MAX, curDpr + 0.25);
-    if (next > curDpr && next < dprCeil) { curDpr = next; onResize(); }
+    if (next > curDpr && next < dprCeil) { curDpr = next; onResize(); holdAdapt(1500); }
   }
 }
 
+// 高更新率螢幕（120Hz 以上）跟不上每一格時，改成穩定的每秒 60 格（隔一格畫一次）：
+// 70～90fps 在 120Hz 螢幕上節奏忽快忽慢，看起來反而比穩定 60fps 卡
+let lastRaf = performance.now(), rafN = 0, halfRate = false;
+let vsyncS = [], frameS = [], vsyncMs = 16.7;
+function pacing(now) {
+  const raw = now - lastRaf; lastRaf = now;
+  if (document.hidden || raw > 250 || texQueue.length || performance.now() < adaptHoldUntil) { vsyncS = []; frameS = []; return; }
+  vsyncS.push(raw);
+  if (!halfRate) frameS.push(raw);
+  if (vsyncS.length < 120) return;
+  vsyncS.sort((a, b) => a - b); frameS.sort((a, b) => a - b);
+  vsyncMs = Math.min(vsyncMs, vsyncS[Math.floor(vsyncS.length * 0.1)]);
+  if (!halfRate && vsyncMs < 11 && frameS[frameS.length >> 1] > vsyncMs * 1.3) halfRate = true;
+  vsyncS = []; frameS = [];
+}
 function frame(now) {
-  adaptQuality(now - last);
+  pacing(now);
+  if (halfRate && (++rafN & 1) && now - last < vsyncMs * 1.5) { requestAnimationFrame(frame); return; }
+  if (texQueue.length) renderer.initTexture(texQueue.shift());
+  else adaptQuality(now - last);
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   T += dt;
@@ -1955,8 +1997,9 @@ function frame(now) {
   composer.render();
   requestAnimationFrame(frame);
 }
-document.fonts?.ready.finally(() => {});
+warmUp();
 requestAnimationFrame(frame);
 
 // exposed for later (gesture / photo features) and debugging
-window.__xmas = { scene, camera, renderer, composer, controls, treeGroup, TL, replay, setTime: t => { T = t; rockets.length = 0; nextLaunch = Math.max(TL.fireworks, t); fwStreaks.clear(); }, get time() { return T; }, get dpr() { return curDpr; } };
+window.__xmas = { scene, camera, renderer, composer, controls, treeGroup, TL, replay, setTime: t => { T = t; rockets.length = 0; nextLaunch = Math.max(TL.fireworks, t); fwStreaks.clear(); }, get time() { return T; }, get dpr() { return curDpr; }, get halfRate() { return halfRate; },
+  setQuality: d => { adaptOn = false; curDpr = d; onResize(); } };
