@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-public>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Merry Christmas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
+<style>
+  html, body { margin: 0; height: 100%; background: #02040a; overflow: hidden; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif; color: #dfe8ff; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  /* Handwritten greeting */
+  #greet {
+    position: fixed; left: 0; right: 0; bottom: 6vh; text-align: center;
+    pointer-events: none; font-family: 'Great Vibes', 'Noto Serif TC', 'Songti TC', 'PMingLiU', serif; font-weight: 700; font-synthesis: none; user-select: none;
+  }
+  #greet .row { display: block; line-height: 1.02; }
+  #greet .row.r2 { padding-left: 6vw; }
+  .line {
+    --p: -15%;
+    /* 手寫字的筆畫會超出字框：四周多留空間（再用負 margin 抵銷，版面不變），
+       讓金色漸層、光暈和寫字遮罩都不會切到筆畫 */
+    display: inline-block; padding: 0.35em 0.6em; margin: -0.35em -0.35em; line-height: 1.15;
+    font-size: clamp(42px, 6.4vw, 104px);
+    background: linear-gradient(180deg, #fff6e2 0%, #ffd896 55%, #f4b45e 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 6px rgba(255, 205, 130, .85)) drop-shadow(0 0 22px rgba(255, 170, 80, .45));
+    -webkit-mask-image: linear-gradient(90deg, #000 var(--p), transparent calc(var(--p) + 9%));
+            mask-image: linear-gradient(90deg, #000 var(--p), transparent calc(var(--p) + 9%));
+  }
+  .line.l2 { font-size: clamp(32px, 4.6vw, 74px); }
+  #pen {
+    position: fixed; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
+    pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, #fff 0%, rgba(255,230,180,.9) 18%, rgba(255,190,110,.35) 45%, rgba(255,170,80,0) 70%);
+    mix-blend-mode: screen;
+  }
+
+  /* 右側工具列 */
+  #toolbar { position: fixed; right: 16px; top: 16px; display: flex; flex-direction: column; gap: 10px; z-index: 5; opacity: .55; transition: opacity .3s; }
+  #toolbar:hover { opacity: 1; }
+  #toolbar button {
+    width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(200,220,255,.35); padding: 0;
+    background: rgba(8,14,30,.55); color: #e8efff; cursor: pointer; backdrop-filter: blur(6px);
+    display: grid; place-items: center; transition: background .2s, border-color .2s, box-shadow .2s;
+  }
+  #toolbar button:hover { background: rgba(30,45,80,.7); }
+  #toolbar button.on { border-color: #ffd58a; box-shadow: 0 0 12px rgba(255,200,120,.55); color: #ffe2a8; }
+  #toolbar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* 鏡頭感應小窗 */
+  #sensor {
+    position: fixed; right: 16px; bottom: 16px; width: 220px; border-radius: 12px; overflow: hidden; z-index: 5;
+    background: #000; border: 1px solid rgba(255,220,160,.35); box-shadow: 0 6px 24px rgba(0,0,0,.5);
+    display: none;
+  }
+  #sensor.show { display: block; }
+  #sensor .view { position: relative; aspect-ratio: 4 / 3; }
+  #sensor video, #sensor canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  #sensor .bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; font-size: 12px; background: rgba(10,14,24,.9); }
+  #sensor .bar span:first-child { color: #9fb0d0; letter-spacing: .08em; }
+  #sensor-state { color: #e8efff; font-weight: 600; }
+  #sensor-state.open { color: #9ff0c8; } #sensor-state.fist { color: #ffd58a; } #sensor-state.pinch { color: #ffb4d0; }
+
+  /* 手的游標 */
+  #cursor {
+    position: fixed; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; pointer-events: none; z-index: 4;
+    border: 2px solid rgba(255,225,170,.9); box-shadow: 0 0 14px rgba(255,200,120,.8), inset 0 0 8px rgba(255,200,120,.5);
+    opacity: 0; transition: opacity .25s, transform .15s;
+  }
+  #cursor.pinch { transform: scale(.55); background: rgba(255,220,160,.5); }
+
+  /* 提示 */
+  #toast {
+    position: fixed; left: 50%; top: 20px; transform: translate(-50%, -10px); z-index: 6;
+    padding: 10px 18px; border-radius: 999px; font-size: 14px; color: #f1f5ff;
+    background: rgba(10,18,36,.72); border: 1px solid rgba(200,220,255,.25); backdrop-filter: blur(8px);
+    opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s; max-width: calc(100vw - 120px); text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* 編輯面板 */
+  #panel { position: fixed; inset: 0; z-index: 8; display: none; place-items: center; background: rgba(0,0,0,.45); }
+  #panel.show { display: grid; }
+  #panel .card {
+    width: min(420px, calc(100vw - 40px)); padding: 22px; border-radius: 16px;
+    background: rgba(12,20,40,.92); border: 1px solid rgba(200,220,255,.22); box-shadow: 0 20px 60px rgba(0,0,0,.6);
+  }
+  #panel h3 { margin: 0 0 14px; font-weight: 600; font-size: 17px; }
+  #panel label { display: block; font-size: 13px; color: #a9b8d8; margin: 12px 0 6px; }
+  #panel input {
+    width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; font-size: 15px;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(200,220,255,.2); color: #fff; outline: none;
+  }
+  #panel input:focus { border-color: #ffd58a; }
+  #panel .row-btn { display: flex; gap: 10px; margin-top: 20px; }
+  #panel button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid rgba(200,220,255,.25); background: rgba(255,255,255,.06); color: #e8efff; font-size: 14px; cursor: pointer; }
+  #panel button.primary { background: #e9b45f; border-color: #e9b45f; color: #1b1406; font-weight: 600; }
+  #panel button.danger { color: #ffb0b0; }
+  #panel .note { font-size: 12px; color: #8494b4; margin-top: 12px; line-height: 1.5; }
+  /* 單張相框文字 */
+  #crop-panel { position: fixed; inset: 0; z-index: 8; display: none; place-items: center; background: rgba(0,0,0,.45); }
+  #crop-panel.show { display: grid; }
+  #crop-panel .card {
+    width: max(240px, min(360px, calc(100vw - 40px), calc((100vh - 250px) / 1.15))); padding: 22px; border-radius: 16px;
+    background: rgba(12,20,40,.94); border: 1px solid rgba(200,220,255,.22); box-shadow: 0 20px 60px rgba(0,0,0,.6);
+  }
+  #crop-panel h3 { margin: 0 0 14px; font-weight: 600; font-size: 17px; }
+  #crop-panel .crop-frame { background: #fbf8f1; padding: 7% 7% 22%; border-radius: 3px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+  #crop-view { display: block; width: 100%; aspect-ratio: 1; cursor: grab; touch-action: none; background: #111; }
+  #crop-view.drag { cursor: grabbing; }
+  #crop-panel .crop-zoom { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+  #crop-panel .crop-zoom button { flex: none; width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; }
+  #crop-zoom { flex: 1; accent-color: #e9b45f; }
+  #crop-panel .note { font-size: 12px; color: #8494b4; margin-top: 10px; line-height: 1.5; }
+  #crop-panel .row-btn { display: flex; gap: 10px; margin-top: 16px; }
+  #crop-panel button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid rgba(200,220,255,.25); background: rgba(255,255,255,.06); color: #e8efff; font-size: 14px; cursor: pointer; }
+  #crop-panel button.primary { background: #e9b45f; border-color: #e9b45f; color: #1b1406; font-weight: 600; }
+  #cap-panel { position: fixed; inset: 0; z-index: 8; display: none; place-items: center; background: rgba(0,0,0,.45); }
+  #cap-panel.show { display: grid; }
+  #cap-panel .card {
+    width: min(380px, calc(100vw - 40px)); padding: 22px; border-radius: 16px;
+    background: rgba(12,20,40,.94); border: 1px solid rgba(200,220,255,.22); box-shadow: 0 20px 60px rgba(0,0,0,.6);
+  }
+  #cap-panel h3 { margin: 0 0 14px; font-weight: 600; font-size: 17px; }
+  #cap-panel input { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; font-size: 15px; background: rgba(255,255,255,.06); border: 1px solid rgba(200,220,255,.2); color: #fff; outline: none; }
+  #cap-panel input:focus { border-color: #ffd58a; }
+  #cap-panel .row-btn { display: flex; gap: 10px; margin-top: 18px; }
+  #cap-panel button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid rgba(200,220,255,.25); background: rgba(255,255,255,.06); color: #e8efff; font-size: 14px; cursor: pointer; }
+  #cap-panel button.primary { background: #e9b45f; border-color: #e9b45f; color: #1b1406; font-weight: 600; }
+  #err { position: fixed; inset: 0; display: none; place-items: center; color: #ccd; font-size: 16px; }
+  /* 公開版：沒有上傳、相框文字、裁切、編輯 */
+  html[data-public] #btn-photo, html[data-public] #btn-caption, html[data-public] #btn-crop, html[data-public] #btn-edit,
+  html[data-public] #panel, html[data-public] #cap-panel, html[data-public] #crop-panel { display: none !important; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="greet">
+    <div class="row r1"><span class="line l1"></span></div>
+    <div class="row r2"><span class="line l2"></span></div>
+  </div>
+  <div id="pen"></div>
+  <div id="toolbar">
+    <button id="btn-cam" title="開啟鏡頭手勢"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13.5" height="12" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3z"/></svg></button>
+    <button id="btn-photo" title="上傳照片"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5.5-5.5L5 20"/></svg></button>
+    <button id="btn-caption" title="修改某一張相框下方的字"><svg viewBox="0 0 24 24"><rect x="4.5" y="2.5" width="15" height="19" rx="1.5"/><rect x="7.5" y="5.5" width="9" height="9"/><path d="M8.5 18h7"/></svg></button>
+    <button id="btn-crop" title="調整照片的大小和位置"><svg viewBox="0 0 24 24"><path d="M6 2.5V16a2 2 0 0 0 2 2h13.5"/><path d="M18 21.5V8a2 2 0 0 0-2-2H2.5"/></svg></button>
+    <button id="btn-edit" title="編輯文字"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
+    <button id="btn-mode" title="散開（空白鍵）"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="2.2"/></svg></button>
+    <button id="btn-replay" title="重播（R）"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/></svg></button>
+    <button id="btn-full" title="全螢幕"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  <div id="sensor">
+    <div class="view"><video id="sensor-video" playsinline muted></video><canvas id="sensor-canvas"></canvas></div>
+    <div class="bar"><span>手勢感應</span><span id="sensor-state">—</span></div>
+  </div>
+  <div id="cursor"></div>
+  <div id="toast"></div>
+  <input id="file" type="file" accept="image/*" multiple hidden />
+  <div id="panel">
+    <div class="card">
+      <h3>編輯文字</h3>
+      <label for="in-msg">祝福語（第一行）</label><input id="in-msg" maxlength="40" />
+      <label for="in-to">祝福語（第二行，可留空）</label><input id="in-to" maxlength="40" placeholder="留空就不顯示" />
+      <label for="in-caption">相框下方的字（預設）</label><input id="in-caption" maxlength="30" />
+      <div class="row-btn"><button id="panel-clear" class="danger">清除照片</button><button id="panel-close">取消</button><button id="panel-save" class="primary">儲存</button></div>
+      <div class="note">想讓某一張相框寫不同的字：按右側的相框按鈕，再點那張相框。<br>照片和文字存在這台電腦的瀏覽器裡，並自動備份到專案資料夾的 photos，不會上傳到網路。</div>
+    </div>
+  </div>
+  <div id="cap-panel">
+    <div class="card">
+      <h3>這張相框下方的字</h3>
+      <input id="cap-input" maxlength="30" placeholder="留空就不寫字" />
+      <div class="row-btn"><button id="cap-reset">改回預設</button><button id="cap-cancel">取消</button><button id="cap-save" class="primary">儲存</button></div>
+    </div>
+  </div>
+  <div id="crop-panel">
+    <div class="card">
+      <h3>調整照片</h3>
+      <div class="crop-frame"><canvas id="crop-view" width="640" height="640"></canvas></div>
+      <div class="crop-zoom">
+        <button id="crop-out" aria-label="縮小">－</button>
+        <input id="crop-zoom" type="range" min="1" max="6" step="0.01" value="1" aria-label="大小" />
+        <button id="crop-in" aria-label="放大">＋</button>
+      </div>
+      <div class="note">拖曳照片移動位置；用滑桿、滾輪或雙指縮放調整大小。相框會同步預覽。</div>
+      <div class="row-btn"><button id="crop-reset">重設</button><button id="crop-cancel">取消</button><button id="crop-save" class="primary">儲存</button></div>
+    </div>
+  </div>
+  <div id="err">此瀏覽器不支援 WebGL</div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
