@@ -1160,19 +1160,33 @@ const captionFor = i => (Object.prototype.hasOwnProperty.call(captions, i) ? cap
 // 同樣文字的相框共用一個材質
 const borderMats = new Map();
 // 寫字區（相框下緣那一條）的光暈強度：0 = 不發光、1 = 跟白框一樣
-const CAPTION_GLOW = 0.2;
+const CAPTION_GLOW = 0;
 const CAPTION_STRIP = (POLAROID.h - POLAROID.inset - POLAROID.photo) / POLAROID.h;   // 貼圖 uv.y 從下往上
 // 減弱的範圍從寫字區往上延伸到照片下緣一段，平順過渡，字上方才不會被上面的光暈蓋白
-const CAPTION_FADE = 0.2;   // 往上延伸多少（相框高度的比例）
+const CAPTION_FADE = 0.45;   // 往上延伸多少（相框高度的比例）
+// 貼圖取樣偏向較清楚的那一層（mipmap LOD bias）：相框縮小或放大檢視時，字和照片不會被模糊的小圖層混糊
+const TEX_BIAS = { value: -0.9 };
+function sharpMap(shader) {
+  shader.uniforms.uTexBias = TEX_BIAS;
+  shader.fragmentShader = 'uniform float uTexBias;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+    #ifdef USE_MAP
+      diffuseColor *= texture2D( map, vMapUv, uTexBias );
+    #endif`);
+}
+const CAP_U = { glow: { value: CAPTION_GLOW }, fade: { value: CAPTION_FADE } };
 function captionGlowMask(shader) {
-  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
-    gl_FragColor.a = mix(${CAPTION_GLOW.toFixed(3)}, 1.0, smoothstep(${(CAPTION_STRIP - 0.01).toFixed(4)}, ${(CAPTION_STRIP + CAPTION_FADE).toFixed(4)}, vMapUv.y));`);
+  sharpMap(shader);
+  shader.uniforms.uCapGlow = CAP_U.glow; shader.uniforms.uCapFade = CAP_U.fade;
+  shader.fragmentShader = 'uniform float uCapGlow, uCapFade;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
+    gl_FragColor.a = mix(uCapGlow, 1.0, smoothstep(${(CAPTION_STRIP - 0.01).toFixed(4)}, ${CAPTION_STRIP.toFixed(4)} + uCapFade, vMapUv.y));`);
 }
 // 照片本身：下緣一段的光暈也跟著減弱（照片 uv.y 0 = 照片下緣）
 const PHOTO_FADE = CAPTION_FADE * POLAROID.h / POLAROID.photo;
 function photoGlowMask(shader) {
-  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
-    gl_FragColor.a = mix(${CAPTION_GLOW.toFixed(3)}, 1.0, smoothstep(0.0, ${PHOTO_FADE.toFixed(4)}, vMapUv.y));`);
+  sharpMap(shader);
+  shader.uniforms.uCapGlow = CAP_U.glow; shader.uniforms.uCapFade = CAP_U.fade;
+  shader.fragmentShader = 'uniform float uCapGlow, uCapFade;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
+    gl_FragColor.a = mix(uCapGlow, 1.0, smoothstep(0.0, uCapFade * ${(POLAROID.h / POLAROID.photo).toFixed(4)}, vMapUv.y));`);
 }
 function borderMaterial(text) {
   let m = borderMats.get(text);
@@ -2002,5 +2016,5 @@ warmUp();
 requestAnimationFrame(frame);
 
 // exposed for later (gesture / photo features) and debugging
-window.__xmas = { scene, camera, renderer, composer, controls, treeGroup, TL, replay, setTime: t => { T = t; rockets.length = 0; nextLaunch = Math.max(TL.fireworks, t); fwStreaks.clear(); }, get time() { return T; }, get dpr() { return curDpr; }, get halfRate() { return halfRate; },
+window.__xmas = { scene, camera, renderer, composer, controls, treeGroup, TL, replay, setTime: t => { T = t; rockets.length = 0; nextLaunch = Math.max(TL.fireworks, t); fwStreaks.clear(); }, get time() { return T; }, get dpr() { return curDpr; }, get halfRate() { return halfRate; }, texBias: TEX_BIAS, capU: CAP_U, focus: i => { focused = frames[i] || null; },
   setQuality: d => { adaptOn = false; curDpr = d; onResize(); } };
