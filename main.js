@@ -1981,7 +1981,8 @@ function pacing(now) {
   if (vsyncS.length < 120) return;
   vsyncS.sort((a, b) => a - b); frameS.sort((a, b) => a - b);
   vsyncMs = Math.min(vsyncMs, vsyncS[Math.floor(vsyncS.length * 0.1)]);
-  if (!halfRate && vsyncMs < 11 && frameS[frameS.length >> 1] > vsyncMs * 1.3) halfRate = true;
+  const meanFrame = frameS.reduce((x, y) => x + y, 0) / (frameS.length || 1);
+  if (!halfRate && vsyncMs < 11 && meanFrame > vsyncMs * 1.25) halfRate = true;
   vsyncS = []; frameS = [];
 }
 function frame(now) {
