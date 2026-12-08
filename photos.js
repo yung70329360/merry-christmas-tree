@@ -165,7 +165,7 @@ export function borderCanvas(caption, c = document.createElement('canvas')) {
   g.clearRect(ins, ins, ph, ph);
   if (caption) {
     const cjk = HAS_CJK.test(caption);
-    g.fillStyle = '#0e0b08';
+    g.fillStyle = '#5a3018';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     if ('letterSpacing' in g) g.letterSpacing = cjk ? `${Math.round(W * 0.006)}px` : '0px';
