@@ -1160,12 +1160,12 @@ const captionFor = i => (Object.prototype.hasOwnProperty.call(captions, i) ? cap
 // 同樣文字的相框共用一個材質
 const borderMats = new Map();
 // 寫字區（相框下緣那一條）的光暈強度：0 = 不發光、1 = 跟白框一樣
-const CAPTION_GLOW = 0;
+const CAPTION_GLOW = 0.2;
 const CAPTION_STRIP = (POLAROID.h - POLAROID.inset - POLAROID.photo) / POLAROID.h;   // 貼圖 uv.y 從下往上
 // 減弱的範圍從寫字區往上延伸到照片下緣一段，平順過渡，字上方才不會被上面的光暈蓋白
-const CAPTION_FADE = 0.45;   // 往上延伸多少（相框高度的比例）
+const CAPTION_FADE = 0.2;   // 往上延伸多少（相框高度的比例）
 // 貼圖取樣偏向較清楚的那一層（mipmap LOD bias）：相框縮小或放大檢視時，字和照片不會被模糊的小圖層混糊
-const TEX_BIAS = { value: -0.9 };
+const TEX_BIAS = { value: 0 };
 function sharpMap(shader) {
   shader.uniforms.uTexBias = TEX_BIAS;
   shader.fragmentShader = 'uniform float uTexBias;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
