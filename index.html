@@ -136,14 +136,24 @@
   html[data-public] #btn-photo, html[data-public] #btn-caption, html[data-public] #btn-crop, html[data-public] #btn-edit,
   html[data-public] #panel, html[data-public] #cap-panel, html[data-public] #crop-panel { display: none !important; }
 </style>
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-  }
-}
-</script>
+<link rel="modulepreload" href="./main.js" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-4cf93d73b9ff.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-358b27903fc9.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-8ffac155dd2d.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-1723ce19bdbd.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-1226946bb00f.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-d9044fb438ea.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-50d79d76e485.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-a25c19557662.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-63e78cc0082f.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-206171615de3.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-b220a1cbac32.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-5b51d9144f1e.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-bebb7478a823.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-7f9cee758719.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-6051ed2ab9e9.webp" />
+<link rel="preload" as="fetch" crossorigin="anonymous" href="photos/photo-98d478788f91.webp" />
+<script id="pub-manifest" type="application/json">{"version":1,"photos":[{"file":"photo-4cf93d73b9ff.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-358b27903fc9.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-8ffac155dd2d.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-1723ce19bdbd.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-1226946bb00f.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-d9044fb438ea.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-50d79d76e485.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-a25c19557662.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-63e78cc0082f.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-206171615de3.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-b220a1cbac32.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-5b51d9144f1e.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-bebb7478a823.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-7f9cee758719.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-6051ed2ab9e9.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}},{"file":"photo-98d478788f91.webp","crop":{"cx":0.5,"cy":0.5,"zoom":1}}],"settings":{"msg":"Merry Christmas","to":"","caption":"Merry Christmas ♥"},"captions":{"0":"10/30 靈魂畫手","1":"11/26 美語補習班老闆推薦的好吃越式料理","2":"11/26 國際蛋糕日","3":"12/3 與猴子相見歡","4":"10/3 生圖工作坊","5":"11/1 數位排毒","6":"10/15 我忘記店名的義大利麵","7":"10/22 稻盛咖哩","8":"11/09 在地美食","9":"10/21 偷偷跳舞+被抓包","10":"8/30 Tim工作坊","11":"我們的吉祥物","12":"11/11 魔芋爽口味魚皮","13":"11/28 基隆夜遊","14":"自從我來到這裡後","15":"10/13 海豚裝初舞台"}}</script>
 </head>
 <body>
   <canvas id="c"></canvas>
